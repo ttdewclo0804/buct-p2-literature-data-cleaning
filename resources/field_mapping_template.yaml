@@ -1,0 +1,43 @@
+# 字段映射模板：把不同论文/抽取工具的同义列名归一到 canonical_field。
+# 映射必须有 evidence（依据：单位/数字规则、行身份、上下文），不能凭猜。
+mappings:
+  - source_field: "T"
+    canonical_field: "temperature"
+    evidence: "单位规则中 T 与 Temperature 同单位 ℃，且语义同为温度"
+    confidence: high
+
+  - source_field: "Temp"
+    canonical_field: "temperature"
+    evidence: "上下文与单位 ℃ 一致"
+    confidence: high
+
+  - source_field: "Temperature"
+    canonical_field: "temperature"
+    evidence: "直译一致"
+    confidence: high
+
+  - source_field: "Hg"
+    canonical_field: "mercury"
+    evidence: "元素符号与英文名同义"
+    confidence: high
+
+  - source_field: "mercury"
+    canonical_field: "mercury"
+    evidence: "英文名一致"
+    confidence: high
+
+# 无法映射的字段放这里，绝不强行套用：
+unmapped_fields: []
+
+# 拆分字段示例（区间值拆为 low/high 两列）：
+split_fields:
+  - source_field: "range_mgL"
+    parts: ["value_low", "value_high"]
+    note: "区间值拆为 low/high，保留原区间语义"
+
+# 归一化规则（字符串级，用于比较；不做数值换算）：
+normalize:
+  - casefold: true
+  - strip_whitespace: true
+  - fullwidth_to_halfwidth: true
+  - unit_spelling_unify: true   # mg/L = mg·L⁻¹ = mg per L = mg l⁻¹
