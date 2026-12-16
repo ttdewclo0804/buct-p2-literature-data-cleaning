@@ -1,0 +1,73 @@
+# 清洗规则库模板：编号、优先级、可增删、可追溯。
+# scope: field_mapping | unit_conversion | missing | outlier | dedup | conflict
+# priority 数字小者先执行；规则编号一旦生成不改动，供 change_records.rule_id 回溯。
+rules:
+  - rule_id: R01
+    name: unit_normalize
+    scope: unit_conversion
+    priority: 10
+    applies_when: "metric 为连续量且 unit 在单位换算表中可匹配"
+    action: "按 unit_conversions.md 换算到规则规定的标准单位，记录 factor 与 formula"
+    fails_when: "unit 未知或跨量纲（如浓度↔质量）"
+    conflict_with: ""
+    on_conflict: "保留原值，进 pending_confirmation"
+
+  - rule_id: R02
+    name: field_synonym_normalize
+    scope: field_mapping
+    priority: 5
+    applies_when: "列名/指标名存在同义写法"
+    action: "按 field_mapping_template.yaml 归一为 canonical_field，写 evidence"
+    fails_when: "无法确定同义关系或字段语义歧义"
+    conflict_with: ""
+    on_conflict: "进 unmapped_fields，不强行映射"
+
+  - rule_id: R03
+    name: missing_keep_empty
+    scope: missing
+    priority: 1
+    applies_when: "value 为空 / NA / 缺失哨兵"
+    action: "保持空缺，标记 missing，不填补"
+    fails_when: ""
+    conflict_with: ""
+    on_conflict: ""
+
+  - rule_id: R04
+    name: duplicate_record_merge
+    scope: dedup
+    priority: 20
+    applies_when: "source_ref 相同 且 metric 归一后相同 且 换算后同值"
+    action: "合并为一条，保留信息最全者，其余进 duplicates[merged]"
+    fails_when: "source_ref 或 condition 不同"
+    conflict_with: "R05"
+    on_conflict: "R05 优先：不同来源/条件一律不合并"
+
+  - rule_id: R05
+    name: distinct_experiment_keep
+    scope: dedup
+    priority: 15
+    applies_when: "source_ref 不同 或 condition 不同"
+    action: "保留全部记录，不合并"
+    fails_when: ""
+    conflict_with: "R04"
+    on_conflict: "本规则优先于 R04"
+
+  - rule_id: R06
+    name: conflict_flag_not_resolve
+    scope: conflict
+    priority: 25
+    applies_when: "同一归一化指标、不同来源/条件、换算后数值不一致（或值一致但来源/条件不同）"
+    action: "列 conflicts + pending_confirmation，附两边原值/出处/规则，不裁决"
+    fails_when: ""
+    conflict_with: ""
+    on_conflict: ""
+
+  - rule_id: R07
+    name: outlier_report
+    scope: outlier
+    priority: 30
+    applies_when: "value 超出规则给出的数字区域/物理界"
+    action: "保留原值，标记 out_of_range，进 anomalies"
+    fails_when: ""
+    conflict_with: ""
+    on_conflict: ""
