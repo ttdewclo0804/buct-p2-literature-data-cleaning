@@ -88,8 +88,10 @@ description: 文献数据清洗与标准化：先读单位/数字规则与行身
 ```json
 {
   "case_id": "<原样保留>",
+  "output_contract": { "<case.json 中原样保留的全部字段>": "" },
   "status": "success|partial|failed",
   "task_type": "literature-data-cleaning-standardization",
+  "deliverables": ["standardized_table.csv", "rule_library.yaml", "field_mapping.yaml", "change_records.json", "duplicates.json", "conflicts.json", "anomalies.json", "pending_confirmation.json", "quality_report.md"],
   "result": {
     "input_manifest": [{"file": "", "kind": "", "sha256": "", "encoding": ""}],
     "source_schema": {"source_ref": "", "condition": "", "metric": "", "value": "", "unit": ""},
@@ -110,7 +112,24 @@ description: 文献数据清洗与标准化：先读单位/数字规则与行身
   "checks": {"rules_read": true, "original_preserved": true, "duplicate_vs_experiment_distinct": true, "conflicts_flagged_not_resolved": true, "traceable": true, "self_consistent": true}
 }
 ```
-保留 `case.json` 中 `output_contract` 的全部字段。
+`case_id` 原样复制自输入；`output_contract` 字段全部原样保留，不新增冲突字段；`deliverables` 列出本案例实际产出的文件路径（须与 `/app/output` 实存文件一致），供完整性直接核对。
+
+## 执行优先级与交付清单
+
+**文献清洗核心纪律（贯穿全程）**：先读单位/数字规则与行身份再碰数据；缺失不当 0、不静默删除、不编造；字面换算不替代科学冲突裁决；区分「重复记录」与「重复实验」；零静默修改；行级 `change_records`；每个改动追得回（输入行 + `rule_id` + 原文献出处）。
+
+1. **先读实际输入（铁律）**：先 `ls /input`、`ls /app`；读 `/input/case.json`（取 `case_id`、`output_contract`）与 `/input/task.md`；定位并实际读取全部材料文件——抽取记录表、单位/数字区域规则、行身份定义。不依据文件名标签臆测内容，不依据错误领域标签补造数据。
+2. **三案例都要闭环**：预算 64 请求 / 900s / 16384 tokens 内，优先保证**每个案例都产出可用的基础交付物**（哪怕 `status=partial` 并写明 uncertainty），再回头增强单个案例；禁止在一个案例上耗尽预算导致其他案例空白。
+3. **真实执行**：数据→真实读入并计算（字段映射/换算/去重/冲突/异常报告均由程序从数据表重算）；代码→真实运行并记录命令、退出码、日志；禁止只给文字建议或示例占位。
+4. **每案例交付文件清单**（全部落在 `/app/output`）：
+   ① 清洗/标准化表：`standardized_table.csv`（可直接统计，含 `original_value/original_unit/source_ref/rule_id` 列）
+   ② 变更记录：`change_records.json`（行级 `row/before/after/rule_id/reason`）
+   ③ 来源映射：`rule_library.yaml` + `field_mapping.yaml`（字段/规则/出处映射 + `unmapped_fields`）
+   ④ 重复/冲突/异常：`duplicates.json` / `conflicts.json` / `anomalies.json` / `pending_confirmation.json`
+   ⑤ 处理代码与日志：清洗脚本（真实运行）+ `run.log`（命令 + 版本 + 退出码 + 分步哈希）
+   ⑥ 质量报告：`quality_report.md`（字段级 + 来源覆盖，数字与表一致自检）
+   ⑦ `result.json`（见下，含 `deliverables`）
+5. **交付前自查**：逐项勾选 `resources/execution_checklist.md`；未满足项如实写进 `uncertainty`/`change_records`/`pending_confirmation`，不静默、不掩盖。
 
 ## 异常处理（识别并明确说明，不静默）
 - **单位无法识别**：保留原值 + 原单位，进 `pending_confirmation`，**不猜换算系数**。
